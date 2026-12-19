@@ -1,0 +1,192 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Domoticz MQTT",
+        "description": "MQTT topics used by your sensors. Sensors publish on the input topic, Home Assistant commands through the output topic.",
+        "data": {
+          "topic_in": "Input topic (frames sent to Domoticz)",
+          "topic_out": "Output topic (frames sent by Domoticz)"
+        }
+      },
+      "domoticz": {
+        "title": "Import Domoticz devices",
+        "description": "Address of the Domoticz HTTP API (e.g. http://192.168.1.10:8080). The URL, username and password are remembered in the integration configuration and offered again for the next imports.",
+        "data": {
+          "url": "Domoticz URL",
+          "username": "Username (optional)",
+          "password": "Password (optional)"
+        }
+      },
+      "domoticz_selection": {
+        "title": "Select devices ({nombre} found)",
+        "data": {
+          "devices": "Devices to import"
+        }
+      },
+      "mode": {
+        "title": "Entity retrieval",
+        "description": "Choose how entities are created. Recommended: keep automatic retrieval OFF and import your devices from Domoticz. Entities are born with their name, unit and classes before any frame, which avoids the unit-changed repairs. You can then enable automatic retrieval (Configure → Entity retrieval) to discover the other sensors.",
+        "data": {
+          "auto_discovery": "Automatic retrieval from MQTT frames (ON/OFF)",
+          "import_mode": "Import from Domoticz"
+        }
+      },
+      "avertissement": {
+        "title": "No entity will be created",
+        "description": "Automatic retrieval is OFF and no import is chosen: no entity will appear until you enable automatic retrieval or import devices (Configure → Entity retrieval). You can continue like this, for example before a later manual import.",
+        "menu_options": {
+          "continuer": "Continue anyway",
+          "mode": "Change the retrieval mode"
+        }
+      }
+    },
+    "error": {
+      "topic_invalide": "Invalid topics: they must be non-empty, different and without wildcards (+ or #).",
+      "cannot_connect": "Cannot reach Domoticz: check the URL and port.",
+      "auth_failed": "Credentials rejected by Domoticz.",
+      "invalid_response": "Unexpected response from Domoticz (wrong URL or API version).",
+      "aucune_selection": "Select at least one device.",
+      "url_requise": "Enter the Domoticz URL.",
+      "aucun_dispositif": "Domoticz returned no used device."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Domoticz entities",
+        "menu_options": {
+          "ajouter": "Add a switch / selector",
+          "mode": "Entity retrieval",
+          "modifier": "Rename / reconfigure an entity",
+          "unite": "Graph: unit, device class, state class",
+          "supprimer": "Delete entities (some or all)"
+        }
+      },
+      "modifier": {
+        "title": "Select an entity",
+        "data": {
+          "entity": "Entity"
+        }
+      },
+      "detail": {
+        "title": "Configure {cle}",
+        "description": "The Switch or Level type makes the entity controllable through the output topic. For a single-entity device, the device name follows the entity name. Graph like a Tasmota sensor: unit (°C), device class (temperature), state class (measurement) and forced update. HTTP actions (http:// or https:// addresses) are called on every command coming from HA, never when a frame is received. {niveaux}",
+        "data": {
+          "name": "Name",
+          "type": "Entity type",
+          "unit_of_measurement": "Unit (e.g. °C, %, W)",
+          "device_class": "Device class",
+          "levels": "Selector levels (separated by |)",
+          "device_name": "Device name (integration table)",
+          "state_class": "State class",
+          "force_update": "Force update (one record per frame)",
+          "action_on": "HTTP action On (URL called when turned on)",
+          "action_off": "HTTP action Off (URL called when turned off)",
+          "action_levels": "HTTP actions per level (one URL per line, in level order; empty line = no action)",
+          "publish_out": "Also publish the command on domoticz/out",
+          "description": "Description"
+        }
+      },
+      "supprimer": {
+        "title": "Delete entities",
+        "description": "Pick entities, or tick Delete all entities. A deleted entity is recreated when a valid frame arrives, with default name, type and settings.",
+        "data": {
+          "entities": "Entities to delete",
+          "all": "Delete all entities"
+        }
+      },
+      "ajouter": {
+        "title": "Add a controllable entity",
+        "description": "Creates the entity without waiting for a sensor frame. A switch uses index 0 (On/Off), a selector uses index 1 (levels 0, 10, 20...). Levels: one name per level, separated by |.",
+        "data": {
+          "idx": "IDX Domoticz",
+          "type": "Entity type",
+          "name": "Name (optional)",
+          "levels": "Selector levels (separated by |)"
+        }
+      },
+      "importer": {
+        "title": "Import from Domoticz",
+        "description": "Address of the Domoticz HTTP API (e.g. http://192.168.1.10:8080). The URL, username and password are remembered in the integration configuration and offered again for the next imports.",
+        "data": {
+          "url": "Domoticz URL",
+          "username": "Username (optional)",
+          "password": "Password (optional)"
+        }
+      },
+      "importer_selection": {
+        "title": "Select devices ({nombre} found)",
+        "data": {
+          "devices": "Devices to import"
+        }
+      },
+      "unite": {
+        "title": "History graph",
+        "description": "Reproduces the declaration of a Tasmota sensor. Pick a measurement type (e.g. Temperature: °C, device class temperature, state class measurement) or set the fields one by one; an empty field is left unchanged. Statistics (aggregated graph) start from the moment the state class is active. Only numeric sensors and levels are listed.",
+        "data": {
+          "entities": "Entities",
+          "preset": "Measurement type (preset)",
+          "unit_of_measurement": "Unit (pick or type)",
+          "device_class": "Device class",
+          "state_class": "State class"
+        }
+      },
+      "mode": {
+        "title": "Entity retrieval",
+        "description": "Automatic retrieval: ON = a frame from an unknown IDX creates the entity; OFF = only existing entities are updated (useful to delete all entities then re-import them). Import from Domoticz: applies the chosen import; with the replace box, name and type are replaced but an already defined unit is kept.",
+        "data": {
+          "auto_discovery": "Automatic retrieval from MQTT frames (ON/OFF)",
+          "import_mode": "Import from Domoticz",
+          "overwrite": "Replace existing entities (name and type; an already defined unit is kept)"
+        }
+      },
+      "avertissement": {
+        "title": "No entity will be created",
+        "description": "Automatic retrieval is OFF and no import is chosen: no entity will appear until you enable automatic retrieval or import devices (Configure → Entity retrieval). You can continue like this, for example before a later manual import.",
+        "menu_options": {
+          "continuer": "Continue anyway",
+          "mode": "Change the retrieval mode"
+        }
+      }
+    },
+    "abort": {
+      "aucune_entite": "No entity has been discovered yet.",
+      "aucun_dispositif": "Domoticz returned no used device.",
+      "import_termine": "Import done: {creees} entity(ies) created, {mises_a_jour} replaced (name and type), of which {conservees} with an already defined unit kept; {ignorees} existing left as is. HTTP actions imported: {actions}; script actions not imported: {scripts}. The integration is reloading.",
+      "suppression_terminee": "{nombre} entity(ies) deleted. They will be recreated when a valid frame arrives. The integration is reloading."
+    },
+    "error": {
+      "niveaux_invalides": "Invalid levels: at least 2 different, non-empty names (100 at most) separated by | (e.g. Off|Level 1|Level 2).",
+      "cannot_connect": "Cannot reach Domoticz: check the URL and port.",
+      "auth_failed": "Credentials rejected by Domoticz.",
+      "invalid_response": "Unexpected response from Domoticz (wrong URL or API version).",
+      "aucune_selection": "Select at least one device.",
+      "unite_selection": "Select at least one entity and at least one setting (measurement type, unit, device class or state class).",
+      "aucune_entite_selectionnee": "Select entities or tick Delete all entities.",
+      "url_requise": "Enter the Domoticz URL.",
+      "action_invalide": "Invalid action: only http:// or https:// addresses are accepted.",
+      "actions_trop_nombreuses": "Too many actions: at most one line per level."
+    }
+  },
+  "services": {
+    "send_command": {
+      "name": "Send a command",
+      "description": "Publishes a {\"idx\":..,\"nvalue\":..,\"svalue1\":..} frame on the output topic.",
+      "fields": {
+        "idx": {
+          "name": "IDX",
+          "description": "IDX of the device to control."
+        },
+        "nvalue": {
+          "name": "nvalue",
+          "description": "Numeric value (e.g. 1 = on, 2 = level)."
+        },
+        "svalue1": {
+          "name": "svalue1",
+          "description": "Text value (e.g. level \"20\")."
+        }
+      }
+    }
+  }
+}

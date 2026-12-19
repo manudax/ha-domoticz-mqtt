@@ -1,0 +1,192 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Domoticz MQTT",
+        "description": "Topics MQTT utilisés par vos capteurs. Les capteurs publient sur le topic d'entrée, Home Assistant commande via le topic de sortie.",
+        "data": {
+          "topic_in": "Topic d'entrée (trames envoyées à Domoticz)",
+          "topic_out": "Topic de sortie (trames envoyées par Domoticz)"
+        }
+      },
+      "domoticz": {
+        "title": "Importer les dispositifs Domoticz",
+        "description": "Adresse de l'API HTTP de Domoticz (ex. http://192.168.1.10:8080). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration et proposés à nouveau lors des imports suivants.",
+        "data": {
+          "url": "URL de Domoticz",
+          "username": "Utilisateur (facultatif)",
+          "password": "Mot de passe (facultatif)"
+        }
+      },
+      "domoticz_selection": {
+        "title": "Choisir les dispositifs ({nombre} trouvé(s))",
+        "data": {
+          "devices": "Dispositifs à importer"
+        }
+      },
+      "mode": {
+        "title": "Récupération des entités",
+        "description": "Choisissez comment les entités sont créées. Recommandé : laissez la récupération automatique sur OFF et importez vos dispositifs depuis Domoticz. Les entités naissent avec leur nom, leur unité et leurs classes avant toute trame, ce qui évite les réparations « l'unité a changé ». Vous pourrez ensuite activer la récupération automatique (Configurer → Récupération des entités) pour découvrir les autres capteurs.",
+        "data": {
+          "auto_discovery": "Récupération automatique depuis les trames MQTT (ON/OFF)",
+          "import_mode": "Importation depuis Domoticz"
+        }
+      },
+      "avertissement": {
+        "title": "Aucune entité ne sera créée",
+        "description": "La récupération automatique est sur OFF et aucun import n'est choisi : aucune entité n'apparaîtra tant que vous n'aurez pas activé la récupération automatique ou importé des dispositifs (Configurer → Récupération des entités). Vous pouvez continuer ainsi, par exemple avant un import manuel ultérieur.",
+        "menu_options": {
+          "continuer": "Continuer quand même",
+          "mode": "Modifier le mode de récupération"
+        }
+      }
+    },
+    "error": {
+      "topic_invalide": "Topics invalides : ils doivent être non vides, différents et sans joker (+ ou #).",
+      "cannot_connect": "Domoticz est injoignable : vérifiez l'URL et le port.",
+      "auth_failed": "Identifiants refusés par Domoticz.",
+      "invalid_response": "Réponse inattendue de Domoticz (URL ou version d'API incorrecte).",
+      "aucune_selection": "Sélectionnez au moins un dispositif.",
+      "url_requise": "Saisissez l'URL de Domoticz.",
+      "aucun_dispositif": "Domoticz n'a renvoyé aucun dispositif utilisé."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Entités Domoticz",
+        "menu_options": {
+          "ajouter": "Ajouter un interrupteur / sélecteur",
+          "mode": "Récupération des entités",
+          "modifier": "Renommer / reconfigurer une entité",
+          "unite": "Courbe : unité, classe d'appareil, classe d'état",
+          "supprimer": "Supprimer des entités (certaines ou toutes)"
+        }
+      },
+      "modifier": {
+        "title": "Choisir une entité",
+        "data": {
+          "entity": "Entité"
+        }
+      },
+      "detail": {
+        "title": "Configurer {cle}",
+        "description": "Le type « Interrupteur » ou « Niveau » rend l'entité commandable via le topic de sortie. Pour un appareil à une seule entité, le nom de l'appareil suit celui de l'entité. Courbe comme un capteur Tasmota : unité (°C), classe d'appareil (temperature), classe d'état (mesure) et mise à jour forcée. Les actions HTTP (adresses http:// ou https://) sont appelées à chaque commande venant de HA, jamais à la réception d'une trame. {niveaux}",
+        "data": {
+          "name": "Nom",
+          "type": "Type d'entité",
+          "unit_of_measurement": "Unité (ex. °C, %, W)",
+          "device_class": "Classe d'appareil",
+          "levels": "Niveaux du sélecteur (séparés par |)",
+          "device_name": "Nom de l'appareil (tableau de l'intégration)",
+          "state_class": "Classe d'état",
+          "force_update": "Forcer la mise à jour (un enregistrement à chaque trame)",
+          "action_on": "Action HTTP « On » (URL appelée à l'allumage)",
+          "action_off": "Action HTTP « Off » (URL appelée à l'extinction)",
+          "action_levels": "Actions HTTP par niveau (une URL par ligne, dans l'ordre des niveaux ; ligne vide = aucune action)",
+          "publish_out": "Publier aussi la commande sur domoticz/out",
+          "description": "Description"
+        }
+      },
+      "supprimer": {
+        "title": "Supprimer des entités",
+        "description": "Choisissez des entités, ou cochez « Supprimer toutes les entités ». Une entité supprimée est recréée à la réception d'une trame valide, avec son nom, son type et ses réglages par défaut.",
+        "data": {
+          "entities": "Entités à supprimer",
+          "all": "Supprimer toutes les entités"
+        }
+      },
+      "ajouter": {
+        "title": "Ajouter une entité commandable",
+        "description": "Crée l'entité sans attendre une trame du capteur. Un interrupteur utilise l'indice 0 (On/Off), un sélecteur l'indice 1 (niveaux 0, 10, 20...). Niveaux : un nom par niveau, séparés par | (ex. Off|Niveau 1|Niveau 2|Niveau 3).",
+        "data": {
+          "idx": "IDX Domoticz",
+          "type": "Type d'entité",
+          "name": "Nom (facultatif)",
+          "levels": "Niveaux du sélecteur (séparés par |)"
+        }
+      },
+      "importer": {
+        "title": "Importer depuis Domoticz",
+        "description": "Adresse de l'API HTTP de Domoticz (ex. http://192.168.1.10:8080). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration et proposés à nouveau lors des imports suivants.",
+        "data": {
+          "url": "URL de Domoticz",
+          "username": "Utilisateur (facultatif)",
+          "password": "Mot de passe (facultatif)"
+        }
+      },
+      "importer_selection": {
+        "title": "Choisir les dispositifs ({nombre} trouvé(s))",
+        "data": {
+          "devices": "Dispositifs à importer"
+        }
+      },
+      "unite": {
+        "title": "Courbe d'historique",
+        "description": "Reproduit la déclaration d'un capteur Tasmota. Choisissez un type de mesure (ex. Température : °C, classe temperature, état mesure) ou réglez les champs un par un ; un champ laissé vide n'est pas modifié. Les statistiques (courbe agrégée) démarrent à partir du moment où la classe d'état est active. Seuls les capteurs et niveaux numériques sont listés.",
+        "data": {
+          "entities": "Entités",
+          "preset": "Type de mesure (modèle)",
+          "unit_of_measurement": "Unité (liste ou saisie libre)",
+          "device_class": "Classe d'appareil",
+          "state_class": "Classe d'état"
+        }
+      },
+      "mode": {
+        "title": "Récupération des entités",
+        "description": "Récupération automatique : ON = une trame d'un IDX inconnu crée l'entité ; OFF = seules les entités existantes sont mises à jour (utile pour supprimer toutes les entités puis les réimporter). Importation depuis Domoticz : applique l'import choisi ; avec la case de remplacement, le nom et le type sont remplacés mais une unité déjà définie est conservée.",
+        "data": {
+          "auto_discovery": "Récupération automatique depuis les trames MQTT (ON/OFF)",
+          "import_mode": "Importation depuis Domoticz",
+          "overwrite": "Remplacer les entités déjà existantes (nom et type ; une unité déjà définie est conservée)"
+        }
+      },
+      "avertissement": {
+        "title": "Aucune entité ne sera créée",
+        "description": "La récupération automatique est sur OFF et aucun import n'est choisi : aucune entité n'apparaîtra tant que vous n'aurez pas activé la récupération automatique ou importé des dispositifs (Configurer → Récupération des entités). Vous pouvez continuer ainsi, par exemple avant un import manuel ultérieur.",
+        "menu_options": {
+          "continuer": "Continuer quand même",
+          "mode": "Modifier le mode de récupération"
+        }
+      }
+    },
+    "abort": {
+      "aucune_entite": "Aucune entité n'a encore été découverte.",
+      "aucun_dispositif": "Domoticz n'a renvoyé aucun dispositif utilisé.",
+      "import_termine": "Import terminé : {creees} entité(s) créée(s), {mises_a_jour} remplacée(s) (nom et type), dont {conservees} avec unité déjà définie conservée ; {ignorees} déjà existante(s) laissée(s) telle(s) quelle(s). Actions HTTP importées : {actions} ; actions script non reprises : {scripts}. L'intégration se recharge.",
+      "suppression_terminee": "{nombre} entité(s) supprimée(s). Elles seront recréées à la réception d'une trame valide. L'intégration se recharge."
+    },
+    "error": {
+      "niveaux_invalides": "Niveaux invalides : au moins 2 noms différents et non vides (100 au plus), séparés par | (ex. Off|Niveau 1|Niveau 2).",
+      "cannot_connect": "Domoticz est injoignable : vérifiez l'URL et le port.",
+      "auth_failed": "Identifiants refusés par Domoticz.",
+      "invalid_response": "Réponse inattendue de Domoticz (URL ou version d'API incorrecte).",
+      "aucune_selection": "Sélectionnez au moins un dispositif.",
+      "unite_selection": "Sélectionnez au moins une entité et au moins un réglage (type de mesure, unité, classe d'appareil ou classe d'état).",
+      "aucune_entite_selectionnee": "Sélectionnez des entités ou cochez « Supprimer toutes les entités ».",
+      "url_requise": "Saisissez l'URL de Domoticz.",
+      "action_invalide": "Action invalide : seules les adresses http:// ou https:// sont acceptées.",
+      "actions_trop_nombreuses": "Trop d'actions : une ligne par niveau au maximum."
+    }
+  },
+  "services": {
+    "send_command": {
+      "name": "Envoyer une commande",
+      "description": "Publie une trame {\"idx\":..,\"nvalue\":..,\"svalue1\":..} sur le topic de sortie.",
+      "fields": {
+        "idx": {
+          "name": "IDX",
+          "description": "Numéro IDX du capteur à commander."
+        },
+        "nvalue": {
+          "name": "nvalue",
+          "description": "Valeur numérique (ex. 1 = marche, 2 = niveau)."
+        },
+        "svalue1": {
+          "name": "svalue1",
+          "description": "Valeur texte (ex. niveau « 20 »)."
+        }
+      }
+    }
+  }
+}
