@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Domoticz MQTT Bridge (Home Assistant) — V0.1.9
+# Domoticz MQTT Bridge (Home Assistant) — V0.1.10
 
 Remplace Domoticz par Home Assistant **sans reprogrammer les firmwares** : l'intégration lit les trames
 `domoticz/in`, crée les entités automatiquement et commande les équipements en simulant `domoticz/out`.

@@ -172,7 +172,7 @@
   "services": {
     "send_command": {
       "name": "Envoyer une commande",
-      "description": "Publie une trame {\"idx\":..,\"nvalue\":..,\"svalue1\":..} sur le topic de sortie.",
+      "description": "Publie une trame avec les champs idx, nvalue et svalue1 sur le topic de sortie.",
       "fields": {
         "idx": {
           "name": "IDX",
