@@ -4,7 +4,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "domoticz_mqtt"
-VERSION = "V0.1.10"  # à incrémenter à chaque nouvelle proposition de code
+VERSION = "V0.1.12"  # à incrémenter à chaque nouvelle proposition de code
 
 CONF_TOPIC_IN = "topic_in"
 CONF_TOPIC_OUT = "topic_out"

@@ -29,7 +29,7 @@
 | Home Assistant | 2025.1.0 or newer (developed and used on 2026.12) |
 | MQTT | the Home Assistant **MQTT** integration, connected to the broker your devices use |
 | Your devices | publish Domoticz-format JSON frames on `domoticz/in`, e.g. `{"idx":10,"nvalue":0,"svalue":"21.5"}` or `{"idx":16,"command":"switchlight","switchcmd":"On"}`; actuators listen to `domoticz/out` |
-| Domoticz *(optional)* | only to import your devices: its HTTP API must be reachable from Home Assistant (format checked against Domoticz 2026.4), with user and password if Domoticz requires them |
+| Domoticz *(optional)* | only to import your devices: its HTTP API must be reachable from Home Assistant (format checked against Domoticz 2026.4), with user and password if Domoticz requires them. ⚠️ **If a login is required, tick *Setup → Settings → Security → API protection → "Allow Basic-Auth authentication over plain HTTP (API only)"* in Domoticz, otherwise the connection is refused** |
 | Marketplace or HACS *(optional)* | the Marketplace (built into Home Assistant 2026.11+) or HACS (older versions) for installation and updates |
 
 ### Main features
@@ -67,7 +67,7 @@ The button below opens the repository in the Marketplace, or in HACS on older ve
 
 1. **Settings → Devices & services → Add integration → Domoticz MQTT Bridge.**
 2. Keep the topics `domoticz/in` and `domoticz/out`, or enter your own.
-3. **Entity retrieval**: keep *automatic retrieval* **OFF** and choose **Import everything** or **Choose devices**. Enter the Domoticz URL (e.g. `http://192.168.1.10:8080`). Domoticz must accept Home Assistant's address (Setup → Settings → System → Local Networks) or you must give a user and password.
+3. **Entity retrieval**: keep *automatic retrieval* **OFF** and choose **Import everything** or **Choose devices**. Enter the Domoticz URL (e.g. `http://192.168.1.10:8080`). ⚠️ Domoticz must either accept Home Assistant's address without login (its *Local Networks* setting), or you give a user and password **and** tick *Allow Basic-Auth authentication over plain HTTP (API only)* in Setup → Settings → Security → API protection.
 4. Check and adjust your entities in **Configure**, then switch automatic retrieval **ON** (Configure → Entity retrieval) to discover the remaining devices.
 
 Importing before the first frame matters: entities are created with their final name, unit and classes, which avoids Home Assistant's *unit changed* statistics repairs.
@@ -79,10 +79,13 @@ Importing before the first frame matters: entities are created with their final 
 | `nvalue` 0 or 1, empty `svalue` | `IDX_10_0` binary sensor |
 | `svalue` `"21.5;47;1"` | `IDX_10_1`, `IDX_10_2`, `IDX_10_3` sensors |
 | `nvalue` ≠ 0 with a text (alert) | `IDX_10_0` (level) + `IDX_10_1` (text) |
+| `nvalue` 0 or 1 with `svalue` `"0"` (Domoticz On/Off device) | `IDX_12_0` binary sensor only: `svalue` is a filler and is ignored |
 | `{"command":"switchlight","switchcmd":"On"/"Off"}` | `IDX_x_0` binary sensor |
 | `{"command":"switchlight","switchcmd":"Set Level","level":"20"}` | `IDX_x_1` sensor |
 
 An entity can be turned into a switch, a number or a selector in **Configure** to make it controllable.
+
+A device whose first frame is `nvalue` 0 with `svalue` `"0"` is first taken for a sensor reading 0 (`IDX_x_1`); as soon as it sends `nvalue` 1 it is recognised as an On/Off device and that untouched sensor is removed automatically (a renamed or configured one is never removed).
 
 ### Good to know
 
@@ -91,6 +94,14 @@ An entity can be turned into a switch, a number or a selector in **Configure** t
 - The Domoticz URL, user, password and the action URLs are stored in clear text in Home Assistant's `.storage`, like other Home Assistant credentials. They are never exposed in entity attributes or logs.
 - Set the unit and classes when the sensor is created. Changing a unit later makes Home Assistant ask for a statistics repair.
 - Detailed documentation (French): [docs/documentation_fr.md](docs/documentation_fr.md).
+
+### Troubleshooting: cannot connect to Domoticz
+
+| Message | Check |
+|---|---|
+| *Credentials rejected* | User and password, and the Domoticz option **Allow Basic-Auth authentication over plain HTTP (API only)** (Setup → Settings → Security → API protection), or use an `https://` address |
+| *Unexpected response* | The URL and port (e.g. `http://192.168.1.10:8080`, no path), and the same Basic-Auth option |
+| *Cannot reach Domoticz* | Network and firewall between Home Assistant and Domoticz, and the port |
 
 ### Support and license
 
@@ -112,7 +123,7 @@ Bug reports and ideas: [GitHub issues](https://github.com/manudax/ha-domoticz-mq
 | Home Assistant | 2025.1.0 ou plus récent (développé et utilisé sur la 2026.12) |
 | MQTT | l'intégration **MQTT** de Home Assistant, reliée au broker utilisé par vos appareils |
 | Vos appareils | publient des trames JSON au format Domoticz sur `domoticz/in`, par exemple `{"idx":10,"nvalue":0,"svalue":"21.5"}` ou `{"idx":16,"command":"switchlight","switchcmd":"On"}` ; les actionneurs écoutent `domoticz/out` |
-| Domoticz *(facultatif)* | uniquement pour importer vos dispositifs : son API HTTP doit être joignable depuis Home Assistant (format vérifié avec Domoticz 2026.4), avec utilisateur et mot de passe si Domoticz les exige |
+| Domoticz *(facultatif)* | uniquement pour importer vos dispositifs : son API HTTP doit être joignable depuis Home Assistant (format vérifié avec Domoticz 2026.4), avec utilisateur et mot de passe si Domoticz les exige. ⚠️ **Si un identifiant est exigé, cochez dans Domoticz *Configuration → Paramètres → Sécurité → Protection API → « Autoriser l'authentification Basic-Auth en HTTP (API seulement) »*, sinon la connexion est refusée** |
 | Marketplace ou HACS *(facultatif)* | la Marketplace (intégrée à Home Assistant 2026.11+) ou HACS (versions plus anciennes) pour l'installation et les mises à jour |
 
 ### Fonctions principales
@@ -150,7 +161,7 @@ Le bouton ci-dessous ouvre le dépôt dans la Marketplace, ou dans HACS sur les 
 
 1. **Paramètres → Appareils et services → Ajouter une intégration → Domoticz MQTT Bridge.**
 2. Gardez les topics `domoticz/in` et `domoticz/out`, ou saisissez les vôtres.
-3. **Récupération des entités** : laissez la *récupération automatique* sur **OFF** et choisissez **Tout importer** ou **Choisir les dispositifs**. Saisissez l'URL de Domoticz (ex. `http://192.168.1.10:8080`). Domoticz doit accepter l'adresse de Home Assistant (Réglages → Paramètres → Système → Réseaux locaux) ou vous devez fournir un utilisateur et un mot de passe.
+3. **Récupération des entités** : laissez la *récupération automatique* sur **OFF** et choisissez **Tout importer** ou **Choisir les dispositifs**. Saisissez l'URL de Domoticz (ex. `http://192.168.1.10:8080`). ⚠️ Domoticz doit soit accepter l'adresse de Home Assistant sans identifiant (son réglage *Réseaux locaux*), soit recevoir un utilisateur et un mot de passe **et** avoir l'option *Autoriser l'authentification Basic-Auth en HTTP (API seulement)* cochée dans Configuration → Paramètres → Sécurité → Protection API.
 4. Vérifiez et ajustez vos entités dans **Configurer**, puis passez la récupération automatique sur **ON** (Configurer → Récupération des entités) pour découvrir les autres appareils.
 
 Importer avant la première trame est important : les entités sont créées avec leur nom, leur unité et leurs classes définitifs, ce qui évite les réparations de statistiques « l'unité a changé » de Home Assistant.
@@ -162,10 +173,13 @@ Importer avant la première trame est important : les entités sont créées ave
 | `nvalue` 0 ou 1, `svalue` vide | `IDX_10_0` capteur binaire |
 | `svalue` `"21.5;47;1"` | `IDX_10_1`, `IDX_10_2`, `IDX_10_3` capteurs |
 | `nvalue` ≠ 0 avec un texte (alerte) | `IDX_10_0` (niveau) + `IDX_10_1` (texte) |
+| `nvalue` 0 ou 1 avec `svalue` `"0"` (interrupteur On/Off de Domoticz) | `IDX_12_0` capteur binaire seul : `svalue` sert de remplissage et est ignoré |
 | `{"command":"switchlight","switchcmd":"On"/"Off"}` | `IDX_x_0` capteur binaire |
 | `{"command":"switchlight","switchcmd":"Set Level","level":"20"}` | `IDX_x_1` capteur |
 
 Une entité peut être convertie en interrupteur, en nombre ou en sélecteur dans **Configurer** pour devenir commandable.
+
+Un appareil dont la première trame est `nvalue` 0 avec `svalue` `"0"` est d'abord pris pour un capteur dont la valeur mesurée est 0 (`IDX_x_1`) ; dès qu'il envoie `nvalue` 1, il est reconnu comme interrupteur On/Off et ce capteur jamais modifié est retiré automatiquement (un capteur renommé ou configuré n'est jamais retiré).
 
 ### Bon à savoir
 
@@ -174,6 +188,14 @@ Une entité peut être convertie en interrupteur, en nombre ou en sélecteur dan
 - L'URL de Domoticz, l'utilisateur, le mot de passe et les URL d'actions sont enregistrés en clair dans le dossier `.storage` de Home Assistant, comme les autres identifiants de HA. Ils ne sont jamais exposés dans les attributs des entités ni dans les journaux.
 - Définissez l'unité et les classes dès la création du capteur. Changer une unité plus tard fait demander une réparation des statistiques par Home Assistant.
 - Documentation détaillée (français) : [docs/documentation_fr.md](docs/documentation_fr.md).
+
+### Dépannage : connexion à Domoticz impossible
+
+| Message | À vérifier |
+|---|---|
+| *Identifiants refusés* | Utilisateur et mot de passe, et l'option Domoticz **Autoriser l'authentification Basic-Auth en HTTP (API seulement)** (Configuration → Paramètres → Sécurité → Protection API), ou utilisez une adresse `https://` |
+| *Réponse inattendue* | L'URL et le port (ex. `http://192.168.1.10:8080`, sans chemin), et la même option Basic-Auth |
+| *Domoticz injoignable* | Réseau et pare-feu entre Home Assistant et Domoticz, et le port |
 
 ### Assistance et licence
 

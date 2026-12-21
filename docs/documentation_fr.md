@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Domoticz MQTT Bridge (Home Assistant) — V0.1.10
+# Domoticz MQTT Bridge (Home Assistant) — V0.1.12
 
 Remplace Domoticz par Home Assistant **sans reprogrammer les firmwares** : l'intégration lit les trames
 `domoticz/in`, crée les entités automatiquement et commande les équipements en simulant `domoticz/out`.
@@ -25,6 +25,7 @@ Remplace Domoticz par Home Assistant **sans reprogrammer les firmwares** : l'int
 | `nvalue` 0, `svalue` = `"texte"` ou `"0"` | `IDX_10_1` sensor |
 | `nvalue` 0, `svalue` = `"12.32;47;1;1046;0"` | `IDX_10_1` … `IDX_10_5` sensors |
 | `nvalue` ≠ 0, `svalue` = `"texte"` (alerte) | `IDX_10_0` (niveau) + `IDX_10_1` (texte) |
+| `nvalue` 0 ou 1, `svalue` = `"0"` (interrupteur On/Off de Domoticz) | `IDX_x_0` capteur binaire seul (`svalue` ignoré) ; un capteur `IDX_x_1` jamais modifié, créé avant que l'appareil ne se révèle être un interrupteur, est retiré automatiquement |
 | `{"command":"switchlight","switchcmd":"On"/"Off"}` | `IDX_x_0` binary_sensor (1/0) |
 | `{"command":"switchlight","switchcmd":"Set Level","level":"10"}` | `IDX_x_1` sensor (10, 20…) |
 
@@ -67,9 +68,7 @@ importées et configurées, passer la récupération automatique sur ON (Configu
 
 Valeur par défaut d'une intégration déjà installée avant la V1.8 : récupération automatique sur ON (inchangée).
 
-Prérequis Domoticz : l'API HTTP doit autoriser l'adresse de HA (Réglages → Paramètres → Réseaux locaux) ou
-des identifiants doivent être fournis. L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de
-l'intégration (en clair dans `.storage`, comme tous les identifiants de HA).
+⚠️ Prérequis Domoticz : si un identifiant est exigé, cochez dans Domoticz *Configuration → Paramètres → Sécurité → Protection API → « Autoriser l'authentification Basic-Auth en HTTP (API seulement) »*, sinon la connexion est refusée (inutile si l'adresse de HA est dans les réseaux locaux de Domoticz sans identifiant, ou avec une adresse `https://`). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration (en clair dans `.storage`, comme tous les identifiants de HA).
 
 ### Dispositifs importés
 | Dispositif Domoticz | Entités créées |

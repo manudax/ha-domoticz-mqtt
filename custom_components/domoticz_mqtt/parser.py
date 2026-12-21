@@ -31,6 +31,11 @@ class ParsedFrame:
     values: list[ParsedValue] = field(default_factory=list)
     battery: int | None = None
     rssi: int | None = None
+    # nvalue 0/1 avec un svalue « 0 » : interrupteur On/Off de Domoticz (svalue = remplissage) ou capteur
+    # dont la valeur mesurée est 0 ; le hub tranche selon les entités déjà connues (voir DomoticzHub)
+    switch_candidate: int | None = None
+    # nvalue 0 accompagné d'un svalue : l'indice 0 (nvalue) est remis à 0 s'il existe déjà
+    reset_sub0: bool = False
 
 
 def make_key(idx: int, sub: int) -> str:
@@ -109,6 +114,23 @@ def _values_from_udevice(frame: dict[str, Any]) -> list[ParsedValue]:
     return values
 
 
+def _switch_hints(frame: dict[str, Any]) -> tuple[int | None, bool]:
+    """Indices pour les trames {"nvalue":..,"svalue":..} : (candidat interrupteur On/Off, remise à 0 de l'indice 0).
+
+    - nvalue 0 ou 1 et un seul svalue numériquement nul ("0") : c'est le profil d'un interrupteur On/Off de
+      Domoticz (svalue sert de remplissage) ; retourne nvalue.
+    - nvalue 0 avec un autre svalue : l'indice 0 (alerte) doit repasser à 0 s'il existe.
+    """
+    nvalue = _to_int(frame.get("nvalue")) or 0
+    raw = frame.get("svalue", frame.get("svalue1", ""))
+    parts = [part.strip() for part in ("" if raw is None else str(raw)).split(";") if part.strip()]
+    if not parts:
+        return None, False
+    if nvalue in (0, 1) and len(parts) == 1 and _to_number(parts[0]) == 0:
+        return nvalue, False
+    return None, nvalue == 0
+
+
 def parse_frame(payload: str | bytes | dict[str, Any]) -> ParsedFrame | None:
     """Analyse une trame domoticz/in. Retourne None si elle est inexploitable."""
     if isinstance(payload, (bytes, bytearray)):
@@ -141,7 +163,11 @@ def parse_frame(payload: str | bytes | dict[str, Any]) -> ParsedFrame | None:
     if battery == 255:  # convention Domoticz : 255 = pas de batterie
         battery = None
     rssi = _to_int(frame.get("RSSI", frame.get("rssi")))
-    return ParsedFrame(idx=idx, values=values, battery=battery, rssi=rssi)
+    switch_candidate, reset_sub0 = _switch_hints(frame) if command in ("", "udevice") else (None, False)
+    return ParsedFrame(
+        idx=idx, values=values, battery=battery, rssi=rssi,
+        switch_candidate=switch_candidate, reset_sub0=reset_sub0,
+    )
 
 
 def build_switch_frame(idx: int, on: bool) -> dict[str, Any]:

@@ -11,7 +11,7 @@
       },
       "domoticz": {
         "title": "Importer les dispositifs Domoticz",
-        "description": "Adresse de l'API HTTP de Domoticz (ex. http://192.168.1.10:8080). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration et proposés à nouveau lors des imports suivants.",
+        "description": "⚠️ **Avant de continuer** : si Domoticz exige un identifiant et un mot de passe, cochez dans Domoticz *Configuration → Paramètres → Sécurité → Protection API* l'option **« Autoriser l'authentification Basic-Auth en HTTP (API seulement) »**. Sinon, la connexion sera refusée. (Inutile si l'adresse de Home Assistant fait partie des réseaux locaux de Domoticz sans identifiant, ou si vous utilisez une adresse `https://`.)\n\nAdresse de l'API HTTP de Domoticz (ex. http://192.168.1.10:8080). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration et proposés à nouveau lors des imports suivants.",
         "data": {
           "url": "URL de Domoticz",
           "username": "Utilisateur (facultatif)",
@@ -44,8 +44,8 @@
     "error": {
       "topic_invalide": "Topics invalides : ils doivent être non vides, différents et sans joker (+ ou #).",
       "cannot_connect": "Domoticz est injoignable : vérifiez l'URL et le port.",
-      "auth_failed": "Identifiants refusés par Domoticz.",
-      "invalid_response": "Réponse inattendue de Domoticz (URL ou version d'API incorrecte).",
+      "auth_failed": "Identifiants refusés par Domoticz. Vérifiez l'utilisateur et le mot de passe, et que l'option « Autoriser l'authentification Basic-Auth en HTTP (API seulement) » est cochée dans Domoticz (Configuration → Paramètres → Sécurité → Protection API).",
+      "invalid_response": "Réponse inattendue de Domoticz : URL ou version d'API incorrecte, ou authentification Basic-Auth en HTTP non autorisée dans Domoticz (Configuration → Paramètres → Sécurité → Protection API).",
       "aucune_selection": "Sélectionnez au moins un dispositif.",
       "url_requise": "Saisissez l'URL de Domoticz.",
       "aucun_dispositif": "Domoticz n'a renvoyé aucun dispositif utilisé."
@@ -108,7 +108,7 @@
       },
       "importer": {
         "title": "Importer depuis Domoticz",
-        "description": "Adresse de l'API HTTP de Domoticz (ex. http://192.168.1.10:8080). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration et proposés à nouveau lors des imports suivants.",
+        "description": "⚠️ **Avant de continuer** : si Domoticz exige un identifiant et un mot de passe, cochez dans Domoticz *Configuration → Paramètres → Sécurité → Protection API* l'option **« Autoriser l'authentification Basic-Auth en HTTP (API seulement) »**. Sinon, la connexion sera refusée. (Inutile si l'adresse de Home Assistant fait partie des réseaux locaux de Domoticz sans identifiant, ou si vous utilisez une adresse `https://`.)\n\nAdresse de l'API HTTP de Domoticz (ex. http://192.168.1.10:8080). L'URL, l'utilisateur et le mot de passe sont mémorisés dans la configuration de l'intégration et proposés à nouveau lors des imports suivants.",
         "data": {
           "url": "URL de Domoticz",
           "username": "Utilisateur (facultatif)",
@@ -159,8 +159,8 @@
     "error": {
       "niveaux_invalides": "Niveaux invalides : au moins 2 noms différents et non vides (100 au plus), séparés par | (ex. Off|Niveau 1|Niveau 2).",
       "cannot_connect": "Domoticz est injoignable : vérifiez l'URL et le port.",
-      "auth_failed": "Identifiants refusés par Domoticz.",
-      "invalid_response": "Réponse inattendue de Domoticz (URL ou version d'API incorrecte).",
+      "auth_failed": "Identifiants refusés par Domoticz. Vérifiez l'utilisateur et le mot de passe, et que l'option « Autoriser l'authentification Basic-Auth en HTTP (API seulement) » est cochée dans Domoticz (Configuration → Paramètres → Sécurité → Protection API).",
+      "invalid_response": "Réponse inattendue de Domoticz : URL ou version d'API incorrecte, ou authentification Basic-Auth en HTTP non autorisée dans Domoticz (Configuration → Paramètres → Sécurité → Protection API).",
       "aucune_selection": "Sélectionnez au moins un dispositif.",
       "unite_selection": "Sélectionnez au moins une entité et au moins un réglage (type de mesure, unité, classe d'appareil ou classe d'état).",
       "aucune_entite_selectionnee": "Sélectionnez des entités ou cochez « Supprimer toutes les entités ».",

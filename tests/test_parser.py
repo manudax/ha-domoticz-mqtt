@@ -65,6 +65,36 @@ class TestUdevice(unittest.TestCase):
         self.assertIsNone(frame.battery)
 
 
+class TestInterrupteurOnOff(unittest.TestCase):
+    """Trames {"nvalue":1/0,"svalue":"0"} : profil d'un interrupteur On/Off de Domoticz."""
+
+    def test_candidat_interrupteur(self):
+        on = parser.parse_frame('{"idx":12,"nvalue":1,"svalue":"0","Battery":100,"RSSI":7}')
+        off = parser.parse_frame('{"idx":12,"nvalue":0,"svalue":"0","Battery":100,"RSSI":7}')
+        self.assertEqual((on.switch_candidate, off.switch_candidate), (1, 0))
+        # les valeurs de repli (règle historique) restent calculées : le hub tranche
+        self.assertEqual([(v.sub, v.value) for v in off.values], [(1, 0)])
+
+    def test_svalue_zero_decimal(self):
+        self.assertEqual(parser.parse_frame('{"idx":3,"nvalue":1,"svalue":"0.0"}').switch_candidate, 1)
+
+    def test_pas_un_candidat(self):
+        for payload in ('{"idx":3,"nvalue":0,"svalue":"12.5"}', '{"idx":3,"nvalue":2,"svalue":"0"}',
+                        '{"idx":3,"nvalue":1,"svalue":"texte"}', '{"idx":3,"nvalue":0,"svalue":"0;1"}',
+                        '{"idx":3,"nvalue":1,"svalue":""}'):
+            self.assertIsNone(parser.parse_frame(payload).switch_candidate, payload)
+
+    def test_remise_a_zero_de_l_indice_0(self):
+        self.assertTrue(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"texte"}').reset_sub0)
+        self.assertTrue(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"12.5"}').reset_sub0)
+        self.assertFalse(parser.parse_frame('{"idx":3,"nvalue":2,"svalue":"texte"}').reset_sub0)
+        self.assertFalse(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":""}').reset_sub0)
+
+    def test_switchlight_non_concerne(self):
+        frame = parser.parse_frame('{"idx":16,"command":"switchlight","switchcmd":"On"}')
+        self.assertEqual((frame.switch_candidate, frame.reset_sub0), (None, False))
+
+
 class TestSwitchlight(unittest.TestCase):
     def test_set_level(self):
         self.assertEqual(
