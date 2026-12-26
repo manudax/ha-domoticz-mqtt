@@ -4,7 +4,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "domoticz_mqtt"
-VERSION = "V0.1.12"  # à incrémenter à chaque nouvelle proposition de code
+VERSION = "V0.1.14"  # à incrémenter à chaque nouvelle proposition de code
 
 CONF_TOPIC_IN = "topic_in"
 CONF_TOPIC_OUT = "topic_out"
@@ -100,6 +100,9 @@ CURVE_PRESETS = {
     "current": ("Courant (A · current · mesure)", "A", "current", "measurement"),
     "illuminance": ("Éclairement (lx · illuminance · mesure)", "lx", "illuminance", "measurement"),
 }
+
+# Événement Home Assistant déclenché par les commandes Domoticz qui n'ont pas d'entité (scènes, variables...)
+EVENT_COMMAND = "domoticz_mqtt_command"
 
 SERVICE_SEND_COMMAND = "send_command"
 

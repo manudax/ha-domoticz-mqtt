@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Domoticz MQTT Bridge (Home Assistant) — V0.1.12
+# Domoticz MQTT Bridge (Home Assistant) — V0.1.14
 
 Remplace Domoticz par Home Assistant **sans reprogrammer les firmwares** : l'intégration lit les trames
 `domoticz/in`, crée les entités automatiquement et commande les équipements en simulant `domoticz/out`.
@@ -18,18 +18,33 @@ Remplace Domoticz par Home Assistant **sans reprogrammer les firmwares** : l'int
 - Prérequis : l'intégration **MQTT** de Home Assistant doit être configurée sur le même broker.
 
 ## Règles de création des entités (nom par défaut `IDX_<idx>_<indice>`)
-| Trame reçue sur `domoticz/in` | Entité(s) |
-|---|---|
-| `nvalue` 0 ou 1, `svalue` vide | `IDX_10_0` binary_sensor |
-| `nvalue` ≥ 2, `svalue` vide | `IDX_10_0` sensor numérique |
-| `nvalue` 0, `svalue` = `"texte"` ou `"0"` | `IDX_10_1` sensor |
-| `nvalue` 0, `svalue` = `"12.32;47;1;1046;0"` | `IDX_10_1` … `IDX_10_5` sensors |
-| `nvalue` ≠ 0, `svalue` = `"texte"` (alerte) | `IDX_10_0` (niveau) + `IDX_10_1` (texte) |
-| `nvalue` 0 ou 1, `svalue` = `"0"` (interrupteur On/Off de Domoticz) | `IDX_x_0` capteur binaire seul (`svalue` ignoré) ; un capteur `IDX_x_1` jamais modifié, créé avant que l'appareil ne se révèle être un interrupteur, est retiré automatiquement |
-| `{"command":"switchlight","switchcmd":"On"/"Off"}` | `IDX_x_0` binary_sensor (1/0) |
-| `{"command":"switchlight","switchcmd":"Set Level","level":"10"}` | `IDX_x_1` sensor (10, 20…) |
+Les règles sont volontairement simples : **tout est créé en capteur**, avec des indices qui ne changent jamais d'une trame à l'autre. Vous changez ensuite le type (interrupteur, capteur binaire, nombre…) dans **Configurer → Renommer / reconfigurer**. L'import depuis Domoticz garde les types fournis par Domoticz.
 
-Le type est fixé à la première trame reçue ; il se change ensuite dans les options.
+| Trame reçue sur `domoticz/in` | Entités créées |
+|---|---|
+| `nvalue` 0 ou 1, `svalue` vide ou `"0"` | `IDX_10_0` = 0 ou 1 |
+| `nvalue` ≥ 2, `svalue` vide | `IDX_10_0` = 2 ou plus |
+| `nvalue` 0, `svalue` `"5.5"` | `IDX_10_0` = 5.5 |
+| `nvalue` 0, `svalue` `"5.5;17.2;25"` | `IDX_10_0` = 5.5, `IDX_10_1` = 17.2, `IDX_10_2` = 25 |
+| `nvalue` ≠ 0 avec un `svalue` (alerte, humidité de Domoticz…) | les valeurs de `svalue` dans `IDX_10_0…`, `nvalue` dans l'indice suivant (ex. texte dans `IDX_10_0`, niveau dans `IDX_10_1`) |
+| `switchlight` `On` / `Off` | `IDX_10_0` capteur binaire (1/0) |
+| `switchlight` `Toggle` | inverse l'état connu de `IDX_10_0` (ignoré si l'état est inconnu) |
+| `switchlight` `Set Level` | `IDX_10_1` capteur (niveau) |
+| `setcolbrightnessvalue` | `IDX_10_1` luminosité, `IDX_10_2` couleur (`#RRGGBB` ou `hue 274`) |
+
+Un capteur vu d'abord à 0 puis à 24.6 reste dans `IDX_10_0` : rien n'est jamais déplacé vers un autre indice. Quand `nvalue` repasse à 0, l'entité qui le portait (le niveau d'une alerte, par exemple) repasse aussi à 0.
+
+**Les autres commandes Domoticz n'ont pas d'entité.** Elles sont transmises à Home Assistant sous la forme d'un **événement** nommé `domoticz_mqtt_command`, à utiliser dans les automatisations (Paramètres → Automatisations et scènes → déclencheur *Événement*) :
+
+| Commande | Données de l'événement |
+|---|---|
+| `switchscene` | `command`, `idx`, `switchcmd` |
+| `setuservariable` | `command`, `idx`, `value` |
+| `customevent` | `command`, `event`, `data` |
+| `sendnotification` | `command`, `subject`, `body`, `name`, `priority`… |
+| `addlogmessage` | `command`, `message` |
+
+`getdeviceinfo` et `getsceneinfo` (un appareil qui demande des informations) sont ignorés. Les scènes et les groupes vivent dans Home Assistant : créez-les-y et déclenchez-les depuis l'événement `switchscene` si un appareil l'envoie encore.
 
 ## Ajouter manuellement un interrupteur ou un sélecteur
 Configurer → **Ajouter un interrupteur / sélecteur** : l'entité existe sans attendre de trame du capteur.
@@ -47,6 +62,8 @@ Les anciens identifiants générés automatiquement (`sensor.domoticz_idx_12_idx
 démarrage ; un identifiant choisi à la main n'est jamais modifié. Vérifiez ensuite vos tableaux de bord et automatisations.
 
 ## Importer depuis Domoticz
+Ordre recommandé : **importer d'abord depuis Domoticz** s'il est encore disponible (types, noms, unités et actions exacts), puis, si besoin, laisser la découverte MQTT créer les appareils restants. Sans Domoticz, utilisez la découverte MQTT seule. Dans les deux cas, chaque entité reste modifiable à volonté dans Configurer.
+
 ### Récupération des entités
 Un écran unique, dans l'assistant d'installation puis dans **Configurer → Récupération des entités**, règle :
 - **Récupération automatique depuis les trames MQTT (ON/OFF)** : ON = une trame d'un IDX inconnu crée l'entité ;
@@ -77,12 +94,13 @@ Valeur par défaut d'une intégration déjà installée avant la V1.8 : récupé
 | Sélecteur (LevelNames) | `IDX_x_1` select avec les niveaux |
 | Variateur | `IDX_x_0` switch + `IDX_x_1` number |
 | Contact, mouvement, fumée... | `IDX_x_0` binary_sensor (lecture seule) |
-| Temp / Temp + Humidity / Temp + Humidity + Baro | `IDX_x_1`... `IDX_x_5` avec unités et classes |
-| Alerte | `IDX_x_0` (niveau) + `IDX_x_1` (texte) |
-| Autres capteurs | `IDX_x_1` avec l'unité lue dans *Data* |
+| Temp / Temp + Humidity / Temp + Humidity + Baro | `IDX_x_0`... `IDX_x_4` avec unités et classes |
+| Humidité | `IDX_x_0` (état) + `IDX_x_1` (humidité) |
+| Alerte | `IDX_x_0` (texte) + `IDX_x_1` (niveau) |
+| Autres capteurs | `IDX_x_0` avec l'unité lue dans *Data* |
 Aucun dispositif n'est présélectionné. Le nom Domoticz devient le nom de l'**appareil** HA (ex. « Bandeau Cuisine Blanc »
 au lieu de « IDX 48 ») et celui des entités ; un nom d'appareil donné à la main dans HA reste prioritaire. Les entités déjà présentes sont conservées, sauf si l'option de
-remplacement est cochée. Un capteur multi-valeurs hors liste n'obtient que l'indice 1 ; les autres indices sont créés
+remplacement est cochée. Un capteur multi-valeurs hors liste n'obtient que l'indice 0 ; les autres indices sont créés
 à la première trame reçue (nom `IDX_x_n`).
 
 ## Actions HTTP et description (reprises de Domoticz)

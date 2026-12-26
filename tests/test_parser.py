@@ -19,41 +19,68 @@ def vals(payload):
 
 
 class TestUdevice(unittest.TestCase):
-    def test_binary_nvalue_0_svalue_vide(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":""}'), [(0, "binary", 0)])
+    """Découverte MQTT (V0.1.14) : tout en capteur, svalue à partir de l'indice 0, sans changement d'indice."""
 
-    def test_binary_nvalue_1_svalue_vide(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":1,"svalue":""}'), [(0, "binary", 1)])
-
-    def test_sensor_texte(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"quelque chose"}'),
-                         [(1, "sensor", "quelque chose")])
-
-    def test_sensor_multi_valeurs(self):
-        self.assertEqual(
-            vals('{"idx":10,"nvalue":0,"svalue":"12.32;47;1;1046;0"}'),
-            [(1, "sensor", 12.32), (2, "sensor", 47), (3, "sensor", 1),
-             (4, "sensor", 1046), (5, "sensor", 0)])
-
-    def test_svalue_zero_est_un_sensor(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"0"}'), [(1, "sensor", 0)])
-
-    def test_alerte_nvalue_et_texte(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":2,"svalue":"texte"}'),
-                         [(0, "sensor", 2), (1, "sensor", "texte")])
-
-    def test_nvalue_superieur_a_1_sans_texte(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":3,"svalue":""}'), [(0, "sensor", 3)])
+    def test_nvalue_0_ou_1_svalue_vide(self):
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":""}'), [(0, "sensor", 0)])
+        self.assertEqual(vals('{"idx":10,"nvalue":1,"svalue":""}'), [(0, "sensor", 1)])
 
     def test_svalue_absent(self):
-        self.assertEqual(vals('{"idx":10,"nvalue":1}'), [(0, "binary", 1)])
+        self.assertEqual(vals('{"idx":10,"nvalue":1}'), [(0, "sensor", 1)])
+
+    def test_nvalue_2_ou_plus_svalue_vide(self):
+        self.assertEqual(vals('{"idx":10,"nvalue":2,"svalue":""}'), [(0, "sensor", 2)])
+        self.assertEqual(vals('{"idx":10,"nvalue":3,"svalue":""}'), [(0, "sensor", 3)])
+
+    def test_nvalue_0_ou_1_svalue_zero(self):
+        # interrupteur On/Off de Domoticz : svalue « 0 » sert de remplissage, l'état est nvalue
+        self.assertEqual(vals('{"idx":12,"nvalue":0,"svalue":"0","Battery":100,"RSSI":7}'), [(0, "sensor", 0)])
+        self.assertEqual(vals('{"idx":12,"nvalue":1,"svalue":"0","Battery":100,"RSSI":7}'), [(0, "sensor", 1)])
+        self.assertEqual(vals('{"idx":12,"nvalue":1,"svalue":"0.0"}'), [(0, "sensor", 1)])
+
+    def test_une_mesure(self):
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"5.5"}'), [(0, "sensor", 5.5)])
+
+    def test_mesure_0_puis_mesure_meme_indice(self):
+        # un capteur découvert à 0 puis à 24.6 reste dans le même indice : plus de bascule _0 / _1
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"0"}'), [(0, "sensor", 0)])
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"24.6"}'), [(0, "sensor", 24.6)])
+
+    def test_multi_valeurs(self):
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"5.5;17.2;25"}'),
+                         [(0, "sensor", 5.5), (1, "sensor", 17.2), (2, "sensor", 25)])
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"12.32;47;1;1046;0"}'),
+                         [(0, "sensor", 12.32), (1, "sensor", 47), (2, "sensor", 1), (3, "sensor", 1046), (4, "sensor", 0)])
+
+    def test_texte(self):
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"quelque chose"}'), [(0, "sensor", "quelque chose")])
 
     def test_virgule_decimale_et_champs_vides(self):
-        self.assertEqual(vals('{"idx":7,"nvalue":0,"svalue":"21,5;;3"}'),
-                         [(1, "sensor", 21.5), (3, "sensor", 3)])
+        self.assertEqual(vals('{"idx":7,"nvalue":0,"svalue":"21,5;;3"}'), [(0, "sensor", 21.5), (2, "sensor", 3)])
 
     def test_nan_reste_du_texte(self):
-        self.assertEqual(vals('{"idx":7,"nvalue":0,"svalue":"nan"}'), [(1, "sensor", "nan")])
+        self.assertEqual(vals('{"idx":7,"nvalue":0,"svalue":"nan"}'), [(0, "sensor", "nan")])
+
+    def test_alerte_texte_puis_niveau(self):
+        # nvalue non nul va dans l'indice qui suit les valeurs de svalue : indices stables d'une trame à l'autre
+        self.assertEqual(vals('{"idx":10,"nvalue":2,"svalue":"texte"}'), [(0, "sensor", "texte"), (1, "sensor", 2)])
+        self.assertEqual(vals('{"idx":10,"nvalue":0,"svalue":"texte"}'), [(0, "sensor", "texte")])
+
+    def test_humidite_de_domoticz(self):
+        self.assertEqual(vals('{"idx":9,"nvalue":45,"svalue":"1"}'), [(0, "sensor", 1), (1, "sensor", 45)])
+        self.assertEqual(vals('{"idx":9,"nvalue":45,"svalue":"0"}'), [(0, "sensor", 0), (1, "sensor", 45)])
+
+    def test_variateur_niveau_puis_etat(self):
+        self.assertEqual(vals('{"idx":9,"nvalue":1,"svalue":"50"}'), [(0, "sensor", 50), (1, "sensor", 1)])
+
+    def test_remise_a_zero_de_nvalue(self):
+        # nvalue 0 avec des valeurs : l'entité qui porte nvalue (indice suivant) repasse à 0 si elle existe
+        self.assertEqual(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"5.5"}').reset_sub, 1)
+        self.assertEqual(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"5.5;17.2;25"}').reset_sub, 3)
+        self.assertEqual(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"texte"}').reset_sub, 1)
+        for payload in ('{"idx":3,"nvalue":2,"svalue":"texte"}', '{"idx":3,"nvalue":0,"svalue":""}',
+                        '{"idx":3,"nvalue":0,"svalue":"0"}', '{"idx":3,"nvalue":1,"svalue":"0"}'):
+            self.assertIsNone(parser.parse_frame(payload).reset_sub, payload)
 
     def test_idx_en_texte(self):
         self.assertEqual(parser.parse_frame('{"idx":"16","nvalue":1}').idx, 16)
@@ -65,51 +92,79 @@ class TestUdevice(unittest.TestCase):
         self.assertIsNone(frame.battery)
 
 
-class TestInterrupteurOnOff(unittest.TestCase):
-    """Trames {"nvalue":1/0,"svalue":"0"} : profil d'un interrupteur On/Off de Domoticz."""
-
-    def test_candidat_interrupteur(self):
-        on = parser.parse_frame('{"idx":12,"nvalue":1,"svalue":"0","Battery":100,"RSSI":7}')
-        off = parser.parse_frame('{"idx":12,"nvalue":0,"svalue":"0","Battery":100,"RSSI":7}')
-        self.assertEqual((on.switch_candidate, off.switch_candidate), (1, 0))
-        # les valeurs de repli (règle historique) restent calculées : le hub tranche
-        self.assertEqual([(v.sub, v.value) for v in off.values], [(1, 0)])
-
-    def test_svalue_zero_decimal(self):
-        self.assertEqual(parser.parse_frame('{"idx":3,"nvalue":1,"svalue":"0.0"}').switch_candidate, 1)
-
-    def test_pas_un_candidat(self):
-        for payload in ('{"idx":3,"nvalue":0,"svalue":"12.5"}', '{"idx":3,"nvalue":2,"svalue":"0"}',
-                        '{"idx":3,"nvalue":1,"svalue":"texte"}', '{"idx":3,"nvalue":0,"svalue":"0;1"}',
-                        '{"idx":3,"nvalue":1,"svalue":""}'):
-            self.assertIsNone(parser.parse_frame(payload).switch_candidate, payload)
-
-    def test_remise_a_zero_de_l_indice_0(self):
-        self.assertTrue(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"texte"}').reset_sub0)
-        self.assertTrue(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":"12.5"}').reset_sub0)
-        self.assertFalse(parser.parse_frame('{"idx":3,"nvalue":2,"svalue":"texte"}').reset_sub0)
-        self.assertFalse(parser.parse_frame('{"idx":3,"nvalue":0,"svalue":""}').reset_sub0)
-
-    def test_switchlight_non_concerne(self):
-        frame = parser.parse_frame('{"idx":16,"command":"switchlight","switchcmd":"On"}')
-        self.assertEqual((frame.switch_candidate, frame.reset_sub0), (None, False))
-
-
 class TestSwitchlight(unittest.TestCase):
     def test_set_level(self):
         self.assertEqual(
-            vals('{"idx":16,"command":"switchlight","switchcmd":"Set Level","level":"10"}'),
-            [(1, "sensor", 10)])
+            vals('{"idx":16,"command":"switchlight","switchcmd":"Set Level","level":"10"}'), [(1, "sensor", 10)])
+        self.assertEqual(
+            vals('{"idx":16,"command":"switchlight","switchcmd":"Set Level","level":50}'), [(1, "sensor", 50)])
 
     def test_on_off(self):
         self.assertEqual(vals('{"idx":16,"command":"switchlight","switchcmd":"On"}'), [(0, "binary", 1)])
         self.assertEqual(vals('{"idx":16,"command":"switchlight","switchcmd":"Off"}'), [(0, "binary", 0)])
 
-    def test_toggle_ignore(self):
-        self.assertIsNone(vals('{"idx":16,"command":"switchlight","switchcmd":"Toggle"}'))
+    def test_toggle(self):
+        frame = parser.parse_frame('{"idx":16,"command":"switchlight","switchcmd":"Toggle"}')
+        self.assertTrue(frame.toggle)
+        self.assertEqual(frame.values, [])
+
+    def test_stop_ignore(self):
+        self.assertIsNone(parser.parse_frame('{"idx":16,"command":"switchlight","switchcmd":"Stop"}'))
 
     def test_level_invalide(self):
         self.assertIsNone(vals('{"idx":16,"command":"switchlight","switchcmd":"Set Level","level":"x"}'))
+
+
+class TestCouleur(unittest.TestCase):
+    """Trames setcolbrightnessvalue : luminosité en indice 1, couleur (texte) en indice 2."""
+
+    def test_hex_et_luminosite(self):
+        self.assertEqual(vals('{"command":"setcolbrightnessvalue","idx":12,"hex":"ff0000","brightness":50,"iswhite":false}'),
+                         [(1, "sensor", 50), (2, "sensor", "#FF0000")])
+
+    def test_couleur_rgb(self):
+        self.assertEqual(vals('{"command":"setcolbrightnessvalue","idx":12,"color":{"m":3,"t":0,"r":0,"g":0,"b":50},"brightness":100}'),
+                         [(1, "sensor", 100), (2, "sensor", "#000032")])
+
+    def test_teinte(self):
+        self.assertEqual(vals('{"command":"setcolbrightnessvalue","idx":12,"hue":274,"brightness":10}'),
+                         [(1, "sensor", 10), (2, "sensor", "hue 274")])
+
+    def test_luminosite_seule(self):
+        self.assertEqual(vals('{"command":"setcolbrightnessvalue","idx":12,"brightness":"30"}'), [(1, "sensor", 30)])
+
+    def test_sans_donnee(self):
+        self.assertIsNone(vals('{"command":"setcolbrightnessvalue","idx":12}'))
+
+
+class TestCommandesSansEntite(unittest.TestCase):
+    """Scènes, variables, événements, notifications, journal : transmis comme événement Home Assistant."""
+
+    def test_switchscene(self):
+        self.assertEqual(parser.parse_command('{"command":"switchscene","idx":24,"switchcmd":"On"}'),
+                         {"command": "switchscene", "idx": 24, "switchcmd": "On"})
+        self.assertIsNone(parser.parse_frame('{"command":"switchscene","idx":24,"switchcmd":"On"}'))
+
+    def test_setuservariable(self):
+        self.assertEqual(parser.parse_command('{"command":"setuservariable","idx":3,"value":"12.5"}'),
+                         {"command": "setuservariable", "idx": 3, "value": "12.5"})
+
+    def test_customevent_notification_journal(self):
+        self.assertEqual(parser.parse_command('{"command":"customevent","event":"MYEVENT","data":"x"}'),
+                         {"command": "customevent", "event": "MYEVENT", "data": "x"})
+        self.assertEqual(parser.parse_command('{"command":"addlogmessage","message":"hello","level":1}'),
+                         {"command": "addlogmessage", "message": "hello"})
+        note = parser.parse_command('{"command":"sendnotification","subject":"Alarme","body":"Porte ouverte","priority":1}')
+        self.assertEqual((note["subject"], note["body"], note["priority"]), ("Alarme", "Porte ouverte", 1))
+
+    def test_champs_non_scalaires_ecartes(self):
+        data = parser.parse_command('{"command":"customevent","event":"E","data":{"a":1}}')
+        self.assertEqual(data, {"command": "customevent", "event": "E"})
+
+    def test_autres_commandes_ignorees(self):
+        for payload in ('{"command":"getdeviceinfo","idx":1}', '{"command":"getsceneinfo","idx":1}',
+                        '{"idx":1,"nvalue":1}', "pas du json"):
+            self.assertIsNone(parser.parse_command(payload), payload)
 
 
 class TestRobustesse(unittest.TestCase):
@@ -124,7 +179,7 @@ class TestRobustesse(unittest.TestCase):
         self.assertIsNone(parser.parse_frame('{"idx":1,"command":"getdeviceinfo"}'))
 
     def test_octets(self):
-        self.assertEqual(vals(b'{"idx":1,"nvalue":1}'), [(0, "binary", 1)])
+        self.assertEqual(vals(b'{"idx":1,"nvalue":1}'), [(0, "sensor", 1)])
 
     def test_noms_et_cles(self):
         self.assertEqual(parser.default_name(10, 2), "IDX_10_2")

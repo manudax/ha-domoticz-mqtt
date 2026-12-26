@@ -34,7 +34,7 @@
 
 ### Main features
 
-- **Entities from MQTT frames**: every `idx` seen on `domoticz/in` becomes entities named `IDX_<idx>_<index>`, with an entity ID built on the IDX (`sensor.idx_12_1`) so it stays stable when you rename things. Index `0` is `nvalue`; indexes `1…n` are the `;`-separated values of `svalue`.
+- **Entities from MQTT frames**: every `idx` seen on `domoticz/in` becomes entities named `IDX_<idx>_<index>`, with an entity ID built on the IDX (`sensor.idx_12_0`) so it stays stable when you rename things. Simple rules: everything is created as a *sensor* with indexes that never change, and you pick the final type afterwards in **Configure**. The values of `svalue` go to indexes `0…n`; `nvalue` alone goes to index `0`.
 - **Commands on `domoticz/out`**: switches, selector switches (any number of levels) and levels are sent in the JSON format Domoticz uses, e.g. `{"idx":435,"nvalue":2,"svalue1":"20"}`.
 - **Import from Domoticz**: all devices or a selection. Names, units, device and state classes, selectors with their level names, initial states, descriptions, and the **HTTP actions** (On/Off and one per selector level) that Home Assistant then runs when you command the entity.
 - **Entity retrieval modes**: automatic creation from frames (ON/OFF, OFF by default at installation) and/or import from Domoticz. The import is applied before the first frame, so entities are born complete.
@@ -63,29 +63,50 @@ The button below opens the repository in the Marketplace, or in HACS on older ve
 
 **Manually**: download the latest release, copy the folder `custom_components/domoticz_mqtt` into `<config>/custom_components/`, then restart Home Assistant.
 
-### First setup (recommended order)
+### Which way to get your entities? (recommended order)
+
+**A. You still have Domoticz → import first (recommended).** Domoticz knows the exact type, name, unit and actions of every device, so nothing has to be guessed.
 
 1. **Settings → Devices & services → Add integration → Domoticz MQTT Bridge.**
 2. Keep the topics `domoticz/in` and `domoticz/out`, or enter your own.
 3. **Entity retrieval**: keep *automatic retrieval* **OFF** and choose **Import everything** or **Choose devices**. Enter the Domoticz URL (e.g. `http://192.168.1.10:8080`). ⚠️ Domoticz must either accept Home Assistant's address without login (its *Local Networks* setting), or you give a user and password **and** tick *Allow Basic-Auth authentication over plain HTTP (API only)* in Setup → Settings → Security → API protection.
-4. Check and adjust your entities in **Configure**, then switch automatic retrieval **ON** (Configure → Entity retrieval) to discover the remaining devices.
+4. Check and adjust your entities in **Configure**. Then, only if needed, switch *automatic retrieval* **ON** (Configure → Entity retrieval) so that MQTT frames create the devices Domoticz did not know.
 
-Importing before the first frame matters: entities are created with their final name, unit and classes, which avoids Home Assistant's *unit changed* statistics repairs.
+**B. Domoticz is no longer available → MQTT discovery.** In step 3 choose **No import** and *automatic retrieval* **ON**. Each device is created from its first frame (rules below), as a simple *sensor* that you then turn into a switch, binary sensor, number… in **Configure → Rename / reconfigure** before finalising your system.
 
-### How frames become entities
+In both cases you can modify any entity by hand at any time (name, type, unit, classes, HTTP actions…).
+
+Importing first matters: entities are created with their final name, unit and classes, which avoids Home Assistant's *unit changed* statistics repairs.
+
+### How frames become entities (MQTT discovery)
+
+The rules are deliberately simple: **everything is created as a sensor**, with indexes that never change from one frame to the next. You change the type (switch, binary sensor, number…) afterwards in **Configure → Rename / reconfigure**. Imports from Domoticz keep the types Domoticz provides.
 
 | Frame received on `domoticz/in` | Entities created |
 |---|---|
-| `nvalue` 0 or 1, empty `svalue` | `IDX_10_0` binary sensor |
-| `svalue` `"21.5;47;1"` | `IDX_10_1`, `IDX_10_2`, `IDX_10_3` sensors |
-| `nvalue` ≠ 0 with a text (alert) | `IDX_10_0` (level) + `IDX_10_1` (text) |
-| `nvalue` 0 or 1 with `svalue` `"0"` (Domoticz On/Off device) | `IDX_12_0` binary sensor only: `svalue` is a filler and is ignored |
-| `{"command":"switchlight","switchcmd":"On"/"Off"}` | `IDX_x_0` binary sensor |
-| `{"command":"switchlight","switchcmd":"Set Level","level":"20"}` | `IDX_x_1` sensor |
+| `nvalue` 0 or 1, `svalue` empty or `"0"` | `IDX_10_0` = 0 or 1 |
+| `nvalue` ≥ 2, `svalue` empty | `IDX_10_0` = 2 or more |
+| `nvalue` 0, `svalue` `"5.5"` | `IDX_10_0` = 5.5 |
+| `nvalue` 0, `svalue` `"5.5;17.2;25"` | `IDX_10_0` = 5.5, `IDX_10_1` = 17.2, `IDX_10_2` = 25 |
+| `nvalue` ≠ 0 together with a `svalue` (alert, Domoticz humidity…) | the `svalue` values in `IDX_10_0…`, `nvalue` in the next index (e.g. text in `IDX_10_0`, level in `IDX_10_1`) |
+| `switchlight` `On` / `Off` | `IDX_10_0` binary sensor (1/0) |
+| `switchlight` `Toggle` | inverts the known state of `IDX_10_0` (ignored if unknown) |
+| `switchlight` `Set Level` | `IDX_10_1` sensor (level) |
+| `setcolbrightnessvalue` | `IDX_10_1` brightness, `IDX_10_2` colour (`#RRGGBB` or `hue 274`) |
 
-An entity can be turned into a switch, a number or a selector in **Configure** to make it controllable.
+A sensor first seen at 0 and later at 24.6 stays in `IDX_10_0`: nothing is ever moved to another index. When `nvalue` goes back to 0, the entity that carried it (an alert level, for instance) goes back to 0 too.
 
-A device whose first frame is `nvalue` 0 with `svalue` `"0"` is first taken for a sensor reading 0 (`IDX_x_1`); as soon as it sends `nvalue` 1 it is recognised as an On/Off device and that untouched sensor is removed automatically (a renamed or configured one is never removed).
+**Other Domoticz commands have no entity.** They are sent to Home Assistant as an **event** named `domoticz_mqtt_command`, to use in automations (Settings → Automations & scenes → *Event* trigger):
+
+| Command | Event data |
+|---|---|
+| `switchscene` | `command`, `idx`, `switchcmd` |
+| `setuservariable` | `command`, `idx`, `value` |
+| `customevent` | `command`, `event`, `data` |
+| `sendnotification` | `command`, `subject`, `body`, `name`, `priority`… |
+| `addlogmessage` | `command`, `message` |
+
+`getdeviceinfo` and `getsceneinfo` (a device asking for information) are ignored. Scenes and groups live in Home Assistant: create them there and trigger them from the `switchscene` event if a device still sends it.
 
 ### Good to know
 
@@ -128,7 +149,7 @@ Bug reports and ideas: [GitHub issues](https://github.com/manudax/ha-domoticz-mq
 
 ### Fonctions principales
 
-- **Entités créées depuis les trames MQTT** : chaque `idx` vu sur `domoticz/in` devient des entités nommées `IDX_<idx>_<indice>`, avec un identifiant construit sur l'IDX (`sensor.idx_12_1`), donc stable même si vous renommez. L'indice `0` est `nvalue` ; les indices `1…n` sont les valeurs de `svalue` séparées par `;`.
+- **Entités créées depuis les trames MQTT** : chaque `idx` vu sur `domoticz/in` devient des entités nommées `IDX_<idx>_<indice>`, avec un identifiant construit sur l'IDX (`sensor.idx_12_0`), donc stable même si vous renommez. Règles simples : tout est créé en *capteur*, avec des indices qui ne changent jamais, et vous choisissez ensuite le type définitif dans **Configurer**. Les valeurs de `svalue` vont dans les indices `0…n` ; `nvalue` seul va dans l'indice `0`.
 - **Commandes sur `domoticz/out`** : interrupteurs, sélecteurs (nombre de niveaux libre) et niveaux sont envoyés au format JSON de Domoticz, par exemple `{"idx":435,"nvalue":2,"svalue1":"20"}`.
 - **Import depuis Domoticz** : tous les dispositifs ou une sélection. Noms, unités, classes d'appareil et d'état, sélecteurs avec leurs noms de niveaux, états initiaux, descriptions, et **actions HTTP** (On/Off et une par niveau de sélecteur) que Home Assistant exécute ensuite quand vous commandez l'entité.
 - **Modes de récupération des entités** : création automatique depuis les trames (ON/OFF, OFF par défaut à l'installation) et/ou import depuis Domoticz. L'import est appliqué avant la première trame : les entités naissent complètes.
@@ -157,29 +178,50 @@ Le bouton ci-dessous ouvre le dépôt dans la Marketplace, ou dans HACS sur les 
 
 **Manuellement** : téléchargez la dernière version publiée, copiez le dossier `custom_components/domoticz_mqtt` dans `<config>/custom_components/`, puis redémarrez Home Assistant.
 
-### Première configuration (ordre recommandé)
+### Comment récupérer vos entités ? (ordre recommandé)
+
+**A. Vous disposez encore de Domoticz → importez d'abord (recommandé).** Domoticz connaît le type exact, le nom, l'unité et les actions de chaque dispositif : rien n'est à deviner.
 
 1. **Paramètres → Appareils et services → Ajouter une intégration → Domoticz MQTT Bridge.**
 2. Gardez les topics `domoticz/in` et `domoticz/out`, ou saisissez les vôtres.
 3. **Récupération des entités** : laissez la *récupération automatique* sur **OFF** et choisissez **Tout importer** ou **Choisir les dispositifs**. Saisissez l'URL de Domoticz (ex. `http://192.168.1.10:8080`). ⚠️ Domoticz doit soit accepter l'adresse de Home Assistant sans identifiant (son réglage *Réseaux locaux*), soit recevoir un utilisateur et un mot de passe **et** avoir l'option *Autoriser l'authentification Basic-Auth en HTTP (API seulement)* cochée dans Configuration → Paramètres → Sécurité → Protection API.
-4. Vérifiez et ajustez vos entités dans **Configurer**, puis passez la récupération automatique sur **ON** (Configurer → Récupération des entités) pour découvrir les autres appareils.
+4. Vérifiez et ajustez vos entités dans **Configurer**. Puis, seulement si besoin, passez la *récupération automatique* sur **ON** (Configurer → Récupération des entités) pour que les trames MQTT créent les appareils que Domoticz ne connaissait pas.
 
-Importer avant la première trame est important : les entités sont créées avec leur nom, leur unité et leurs classes définitifs, ce qui évite les réparations de statistiques « l'unité a changé » de Home Assistant.
+**B. Vous n'avez plus Domoticz → découverte par les trames MQTT.** À l'étape 3, choisissez **Aucun import** et la *récupération automatique* sur **ON**. Chaque appareil est créé dès sa première trame (règles ci-dessous), en simple *capteur* que vous transformez ensuite en interrupteur, capteur binaire, nombre… dans **Configurer → Renommer / reconfigurer**, avant de finaliser votre système.
 
-### Comment les trames deviennent des entités
+Dans les deux cas, vous pouvez modifier chaque entité à la main à tout moment (nom, type, unité, classes, actions HTTP…).
+
+Importer d'abord est important : les entités sont créées avec leur nom, leur unité et leurs classes définitifs, ce qui évite les réparations de statistiques « l'unité a changé » de Home Assistant.
+
+### Comment les trames deviennent des entités (découverte MQTT)
+
+Les règles sont volontairement simples : **tout est créé en capteur**, avec des indices qui ne changent jamais d'une trame à l'autre. Vous changez ensuite le type (interrupteur, capteur binaire, nombre…) dans **Configurer → Renommer / reconfigurer**. L'import depuis Domoticz garde les types fournis par Domoticz.
 
 | Trame reçue sur `domoticz/in` | Entités créées |
 |---|---|
-| `nvalue` 0 ou 1, `svalue` vide | `IDX_10_0` capteur binaire |
-| `svalue` `"21.5;47;1"` | `IDX_10_1`, `IDX_10_2`, `IDX_10_3` capteurs |
-| `nvalue` ≠ 0 avec un texte (alerte) | `IDX_10_0` (niveau) + `IDX_10_1` (texte) |
-| `nvalue` 0 ou 1 avec `svalue` `"0"` (interrupteur On/Off de Domoticz) | `IDX_12_0` capteur binaire seul : `svalue` sert de remplissage et est ignoré |
-| `{"command":"switchlight","switchcmd":"On"/"Off"}` | `IDX_x_0` capteur binaire |
-| `{"command":"switchlight","switchcmd":"Set Level","level":"20"}` | `IDX_x_1` capteur |
+| `nvalue` 0 ou 1, `svalue` vide ou `"0"` | `IDX_10_0` = 0 ou 1 |
+| `nvalue` ≥ 2, `svalue` vide | `IDX_10_0` = 2 ou plus |
+| `nvalue` 0, `svalue` `"5.5"` | `IDX_10_0` = 5.5 |
+| `nvalue` 0, `svalue` `"5.5;17.2;25"` | `IDX_10_0` = 5.5, `IDX_10_1` = 17.2, `IDX_10_2` = 25 |
+| `nvalue` ≠ 0 avec un `svalue` (alerte, humidité de Domoticz…) | les valeurs de `svalue` dans `IDX_10_0…`, `nvalue` dans l'indice suivant (ex. texte dans `IDX_10_0`, niveau dans `IDX_10_1`) |
+| `switchlight` `On` / `Off` | `IDX_10_0` capteur binaire (1/0) |
+| `switchlight` `Toggle` | inverse l'état connu de `IDX_10_0` (ignoré si l'état est inconnu) |
+| `switchlight` `Set Level` | `IDX_10_1` capteur (niveau) |
+| `setcolbrightnessvalue` | `IDX_10_1` luminosité, `IDX_10_2` couleur (`#RRGGBB` ou `hue 274`) |
 
-Une entité peut être convertie en interrupteur, en nombre ou en sélecteur dans **Configurer** pour devenir commandable.
+Un capteur vu d'abord à 0 puis à 24.6 reste dans `IDX_10_0` : rien n'est jamais déplacé vers un autre indice. Quand `nvalue` repasse à 0, l'entité qui le portait (le niveau d'une alerte, par exemple) repasse aussi à 0.
 
-Un appareil dont la première trame est `nvalue` 0 avec `svalue` `"0"` est d'abord pris pour un capteur dont la valeur mesurée est 0 (`IDX_x_1`) ; dès qu'il envoie `nvalue` 1, il est reconnu comme interrupteur On/Off et ce capteur jamais modifié est retiré automatiquement (un capteur renommé ou configuré n'est jamais retiré).
+**Les autres commandes Domoticz n'ont pas d'entité.** Elles sont transmises à Home Assistant sous la forme d'un **événement** nommé `domoticz_mqtt_command`, à utiliser dans les automatisations (Paramètres → Automatisations et scènes → déclencheur *Événement*) :
+
+| Commande | Données de l'événement |
+|---|---|
+| `switchscene` | `command`, `idx`, `switchcmd` |
+| `setuservariable` | `command`, `idx`, `value` |
+| `customevent` | `command`, `event`, `data` |
+| `sendnotification` | `command`, `subject`, `body`, `name`, `priority`… |
+| `addlogmessage` | `command`, `message` |
+
+`getdeviceinfo` et `getsceneinfo` (un appareil qui demande des informations) sont ignorés. Les scènes et les groupes vivent dans Home Assistant : créez-les-y et déclenchez-les depuis l'événement `switchscene` si un appareil l'envoie encore.
 
 ### Bon à savoir
 

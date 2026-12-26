@@ -17,6 +17,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_AUTO_DISCOVERY,
+    EVENT_COMMAND,
     CONF_TOPIC_IN,
     CONF_TOPIC_OUT,
     DOMAIN,
@@ -39,6 +40,7 @@ from .parser import (
     build_switch_frame,
     default_name,
     make_key,
+    parse_command,
     parse_frame,
 )
 
@@ -119,23 +121,28 @@ class DomoticzHub:
         """Callback MQTT : analyse la trame et met à jour / crée les entités."""
         frame = parse_frame(msg.payload)
         if frame is None:
-            _LOGGER.debug("Trame ignorée sur %s : %s", msg.topic, msg.payload)
+            command = parse_command(msg.payload)
+            if command is not None:
+                # scène, variable, événement, notification, journal : pas d'entité, mais un événement HA
+                # (domoticz_mqtt_command) utilisable dans les automatisations
+                self.hass.bus.async_fire(EVENT_COMMAND, command)
+            else:
+                _LOGGER.debug("Trame ignorée sur %s : %s", msg.topic, msg.payload)
             return
         self._apply_frame(frame)
 
     @callback
     def _apply_frame(self, frame: ParsedFrame) -> None:
         values = list(frame.values)
-        key0 = make_key(frame.idx, 0)
-        if frame.switch_candidate is not None:
-            # nvalue 0/1 avec svalue « 0 » : interrupteur On/Off (svalue = remplissage) dès que nvalue vaut 1,
-            # ou si l'état (indice 0) est déjà connu ; sinon capteur dont la valeur mesurée est 0 (règle historique)
-            if frame.switch_candidate == 1 or key0 in self.entities:
-                values = [ParsedValue(0, KIND_BINARY, frame.switch_candidate)]
-                if key0 in self.entities or self.entry.options.get(CONF_AUTO_DISCOVERY, True):
-                    self._drop_zero_reading(frame.idx)
-        elif frame.reset_sub0 and key0 in self.entities:
-            values.append(ParsedValue(0, KIND_SENSOR, 0))  # nvalue repasse à 0 : l'alerte est terminée
+        if frame.toggle:
+            # switchlight Toggle : inverse l'état (0/1) déjà connu ; sans état connu la commande est ignorée
+            current = (self.entities.get(make_key(frame.idx, 0)) or {}).get("value")
+            if current not in (0, 1):
+                return
+            values = [ParsedValue(0, KIND_BINARY, 1 - int(current))]
+        elif frame.reset_sub is not None and make_key(frame.idx, frame.reset_sub) in self.entities:
+            # nvalue repasse à 0 : l'entité qui porte nvalue (alerte, niveau...) revient à 0
+            values.append(ParsedValue(frame.reset_sub, KIND_SENSOR, 0))
         for parsed in values:
             key = make_key(frame.idx, parsed.sub)
             cfg = self.entities.get(key)
@@ -163,29 +170,6 @@ class DomoticzHub:
             else:
                 async_dispatcher_send(self.hass, signal_update(self.entry.entry_id, key))
         self._store.async_delay_save(self._data_to_save, SAVE_DELAY)
-
-    @callback
-    def _drop_zero_reading(self, idx: int) -> None:
-        """Retire le capteur « valeur 0 » créé avant que l'appareil se révèle être un interrupteur On/Off.
-
-        Seule une entité jamais personnalisée est retirée : nom par défaut, aucun réglage, valeur 0.
-        """
-        key = make_key(idx, 1)
-        cfg = self.entities.get(key)
-        if cfg is None or cfg["type"] != TYPE_SENSOR:
-            return
-        pristine = (
-            cfg["name"] == default_name(idx, 1)
-            and not cfg.get("unit")
-            and not cfg.get("device_class")
-            and not cfg.get("state_class")
-            and not cfg.get("actions")
-            and not cfg.get("description")
-            and cfg.get("value") in (0, 0.0)
-        )
-        if pristine:
-            _LOGGER.info("IDX %s est un interrupteur On/Off : retrait du capteur parasite %s", idx, cfg["name"])
-            self.hass.async_create_task(self.async_remove_entities([key]))
 
     # ------------------------------------------------------------------
     # Envoi des commandes (simulation de domoticz/out)

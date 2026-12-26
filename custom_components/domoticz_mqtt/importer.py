@@ -47,6 +47,11 @@ _LAYOUTS: dict[str, list[tuple[str, str | None, str | None]]] = {
         ("humidité", "%", "humidity"),
         ("état humidité", None, None),
     ],
+    # Humidity : svalue = état (indice 0), nvalue = humidité (indice 1)
+    "Humidity": [
+        ("état", None, None),
+        ("", "%", "humidity"),
+    ],
     "Temp + Humidity + Baro": [
         ("température", "°C", "temperature"),
         ("humidité", "%", "humidity"),
@@ -242,16 +247,16 @@ def _map_specs(device: dict[str, Any]) -> list[ImportSpec]:
                 f"{name} {suffix}".strip() if suffix else name,
                 unit=unit, device_class=device_class,
             )
-            for position, (suffix, unit, device_class) in enumerate(layout, start=1)
+            for position, (suffix, unit, device_class) in enumerate(layout, start=0)
         ]
 
-    # --- Alerte : indice 0 = niveau (nvalue), indice 1 = texte ---------------
+    # --- Alerte : indice 0 = texte (svalue), indice 1 = niveau (nvalue) -------
     if sub_type.lower() == "alert":
         return [
-            ImportSpec(idx, 0, SENSOR, f"{name} niveau"),
-            ImportSpec(idx, 1, SENSOR, name),
+            ImportSpec(idx, 0, SENSOR, name),  # texte (svalue)
+            ImportSpec(idx, 1, SENSOR, f"{name} niveau"),  # niveau (nvalue)
         ]
 
-    # --- Autres capteurs : une valeur (svalue) à l'indice 1 -------------------
+    # --- Autres capteurs : une valeur (svalue) à l'indice 0 --------------------
     unit, device_class = _unit_from_data(device.get("Data"), humidity_hint="humid" in kind.lower())
-    return [ImportSpec(idx, 1, SENSOR, name, unit=unit, device_class=device_class)]
+    return [ImportSpec(idx, 0, SENSOR, name, unit=unit, device_class=device_class)]

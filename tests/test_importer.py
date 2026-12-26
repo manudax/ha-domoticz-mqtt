@@ -101,35 +101,38 @@ class TestAssociation(unittest.TestCase):
         self.assertEqual(specs(motion), [(0, "binary_sensor", "Couloir", None, "motion")])
 
     def test_temperature_humidite(self):
+        # mêmes indices que la découverte MQTT : les valeurs de svalue commencent à l'indice 0
         dev = {"idx": "12", "Name": "Salon", "Type": "Temp + Humidity", "Data": "21.5 C, 45 %"}
         self.assertEqual(specs(dev), [
-            (1, "sensor", "Salon température", "°C", "temperature"),
-            (2, "sensor", "Salon humidité", "%", "humidity"),
-            (3, "sensor", "Salon état humidité", None, None)])
+            (0, "sensor", "Salon température", "°C", "temperature"),
+            (1, "sensor", "Salon humidité", "%", "humidity"),
+            (2, "sensor", "Salon état humidité", None, None)])
 
     def test_temp_hum_baro_indices(self):
         dev = {"idx": "13", "Name": "Ext", "Type": "Temp + Humidity + Baro"}
-        self.assertEqual([s[0] for s in specs(dev)], [1, 2, 3, 4, 5])
+        self.assertEqual([s[0] for s in specs(dev)], [0, 1, 2, 3, 4])
         self.assertEqual(specs(dev)[3][3:], ("hPa", "pressure"))
 
     def test_temp_simple_garde_le_nom(self):
-        self.assertEqual(specs({"idx": "14", "Name": "Cave", "Type": "Temp"}), [(1, "sensor", "Cave", "°C", "temperature")])
+        self.assertEqual(specs({"idx": "14", "Name": "Cave", "Type": "Temp"}), [(0, "sensor", "Cave", "°C", "temperature")])
 
     def test_capteur_une_valeur(self):
         dev = {"idx": "30", "Name": "Tension", "Type": "General", "SubType": "Voltage", "Data": "230.5 V"}
-        self.assertEqual(specs(dev), [(1, "sensor", "Tension", "V", "voltage")])
+        self.assertEqual(specs(dev), [(0, "sensor", "Tension", "V", "voltage")])
 
     def test_texte_sans_unite(self):
         dev = {"idx": "31", "Name": "Message", "Type": "General", "SubType": "Text", "Data": "hello world"}
-        self.assertEqual(specs(dev), [(1, "sensor", "Message", None, None)])
+        self.assertEqual(specs(dev), [(0, "sensor", "Message", None, None)])
 
-    def test_humidite_seule_classe(self):
+    def test_humidite_etat_puis_valeur(self):
+        # Domoticz : svalue = état (indice 0), nvalue = humidité (indice 1, comme dans la découverte MQTT)
         dev = {"idx": "32", "Name": "Hum", "Type": "Humidity", "Data": "55 %"}
-        self.assertEqual(specs(dev), [(1, "sensor", "Hum", "%", "humidity")])
+        self.assertEqual(specs(dev), [(0, "sensor", "Hum état", None, None), (1, "sensor", "Hum", "%", "humidity")])
 
     def test_alerte(self):
+        # texte (svalue) à l'indice 0, niveau (nvalue) à l'indice 1
         dev = {"idx": "33", "Name": "Alarme", "Type": "General", "SubType": "Alert"}
-        self.assertEqual([(s[0], s[2]) for s in specs(dev)], [(0, "Alarme niveau"), (1, "Alarme")])
+        self.assertEqual([(s[0], s[2]) for s in specs(dev)], [(0, "Alarme"), (1, "Alarme niveau")])
 
     def test_dispositif_invalide(self):
         self.assertEqual(importer.map_device({"Name": "sans idx"}), [])
